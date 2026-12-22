@@ -39,7 +39,8 @@ endif()
 
 set(IS_SOURCE_TARBALL FALSE)
 # git will expand the next line to "set(IS_SOURCE_TARBALL TRUE)" inside archives:
-#$Format:%nset(IS_SOURCE_TARBALL TRUE)$
+#
+set(IS_SOURCE_TARBALL TRUE)
 if(NOT IS_SOURCE_TARBALL AND PROJECT_IS_TOP_LEVEL)
   find_package(Git QUIET)
 endif()
@@ -442,3 +443,13 @@ endif()
 if(BUILD_FUZZ_BINARY)
   add_subdirectory(test/fuzz)
 endif()
+
+# Keep Bitcoin2 binaries separate from the upstream tools on the same host.
+foreach(pair IN ITEMS "bitcoind,bitcoin2d" "bitcoin-cli,bitcoin2-cli" "bitcoin-wallet,bitcoin2-wallet" "bitcoin-qt,bitcoin2-qt")
+  string(REPLACE "," ";" names "${pair}")
+  list(GET names 0 target)
+  list(GET names 1 output)
+  if(TARGET ${target})
+    set_target_properties(${target} PROPERTIES OUTPUT_NAME "${output}")
+  endif()
+endforeach()

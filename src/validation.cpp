@@ -1837,8 +1837,8 @@ CAmount GetBlockSubsidy(int nHeight, const Consensus::Params& consensusParams)
     if (halvings >= 64)
         return 0;
 
-    CAmount nSubsidy = 50 * COIN;
-    // Subsidy is cut in half every 210,000 blocks which will occur approximately every 4 years.
+    CAmount nSubsidy = 5 * COIN; // Bitcoin2 development and test networks
+    // Both Bitcoin2 test profiles halve the subsidy every 2,100,000 blocks.
     nSubsidy >>= halvings;
     return nSubsidy;
 }

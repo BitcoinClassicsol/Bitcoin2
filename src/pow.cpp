@@ -47,6 +47,19 @@ unsigned int GetNextWorkRequired(const CBlockIndex* pindexLast, const CBlockHead
     return CalculateNextWorkRequired(pindexLast, pindexFirst->GetBlockTime(), params);
 }
 
+// Both Bitcoin2 test networks have their own block targets. Multiply the
+// quotient and remainder separately so that a high testnet target times
+// a full epoch does not overflow before the division. For the retargeting
+// chain, powLimit * 4 and (epoch - 1) * (4 * epoch) both fit in 256 bits.
+static arith_uint256 ScaleBlockTarget(const arith_uint256& value, int64_t elapsed, int64_t epoch)
+{
+    const arith_uint256 denominator{static_cast<uint64_t>(epoch)};
+    const arith_uint256 numerator{static_cast<uint64_t>(elapsed)};
+    const arith_uint256 quotient{value / denominator};
+    const arith_uint256 remainder{value - quotient * denominator};
+    return quotient * numerator + (remainder * numerator) / denominator;
+}
+
 unsigned int CalculateNextWorkRequired(const CBlockIndex* pindexLast, int64_t nFirstBlockTime, const Consensus::Params& params)
 {
     if (params.fPowNoRetargeting)
@@ -75,8 +88,7 @@ unsigned int CalculateNextWorkRequired(const CBlockIndex* pindexLast, int64_t nF
         bnNew.SetCompact(pindexLast->nBits);
     }
 
-    bnNew *= nActualTimespan;
-    bnNew /= params.nPowTargetTimespan;
+    bnNew = ScaleBlockTarget(bnNew, nActualTimespan, params.nPowTargetTimespan);
 
     if (bnNew > bnPowLimit)
         bnNew = bnPowLimit;
@@ -101,8 +113,7 @@ bool PermittedDifficultyTransition(const Consensus::Params& params, int64_t heig
         // Calculate the largest difficulty value possible:
         arith_uint256 largest_difficulty_target;
         largest_difficulty_target.SetCompact(old_nbits);
-        largest_difficulty_target *= largest_timespan;
-        largest_difficulty_target /= params.nPowTargetTimespan;
+        largest_difficulty_target = ScaleBlockTarget(largest_difficulty_target, largest_timespan, params.nPowTargetTimespan);
 
         if (largest_difficulty_target > pow_limit) {
             largest_difficulty_target = pow_limit;
@@ -117,8 +128,7 @@ bool PermittedDifficultyTransition(const Consensus::Params& params, int64_t heig
         // Calculate the smallest difficulty value possible:
         arith_uint256 smallest_difficulty_target;
         smallest_difficulty_target.SetCompact(old_nbits);
-        smallest_difficulty_target *= smallest_timespan;
-        smallest_difficulty_target /= params.nPowTargetTimespan;
+        smallest_difficulty_target = ScaleBlockTarget(smallest_difficulty_target, smallest_timespan, params.nPowTargetTimespan);
 
         if (smallest_difficulty_target > pow_limit) {
             smallest_difficulty_target = pow_limit;
