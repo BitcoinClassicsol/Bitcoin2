@@ -1,0 +1,36 @@
+[Unit]
+Description=Bitcoin2 testnet node
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=5min
+StartLimitBurst=5
+
+[Service]
+Type=exec
+User=bitcoin2
+Group=bitcoin2
+StateDirectory=bitcoin2
+StateDirectoryMode=0700
+UMask=0077
+ExecStart=/usr/local/bin/bitcoin2d -chain=bitcoin2test -datadir=/var/lib/bitcoin2 -conf=/etc/bitcoin2/bitcoin2.conf -daemon=0 -disablewallet -nosettings -rpcbind=127.0.0.1 -rpcallowip=127.0.0.1 -rpcport=28432
+Restart=on-failure
+RestartSec=10s
+TimeoutStopSec=10min
+KillSignal=SIGTERM
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=true
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

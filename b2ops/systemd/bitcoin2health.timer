@@ -1,0 +1,11 @@
+[Unit]
+Description=Check Bitcoin2 testnet readiness every two minutes
+
+[Timer]
+OnActiveSec=45s
+OnUnitActiveSec=2min
+AccuracySec=5s
+Unit=bitcoin2health.service
+
+[Install]
+WantedBy=timers.target
