@@ -17,11 +17,11 @@ std::string ChainTypeToString(ChainType chain)
     case ChainType::TESTNET:
         return "test";
     case ChainType::TESTNET4:
-        return "testnet4";
+        return "bitcoin2test";
     case ChainType::SIGNET:
         return "signet";
     case ChainType::REGTEST:
-        return "regtest";
+        return "bitcoin2dev";
     }
     assert(false);
 }
@@ -32,11 +32,11 @@ std::optional<ChainType> ChainTypeFromString(std::string_view chain)
         return ChainType::MAIN;
     } else if (chain == "test") {
         return ChainType::TESTNET;
-    } else if (chain == "testnet4") {
+    } else if (chain == "bitcoin2test") {
         return ChainType::TESTNET4;
     } else if (chain == "signet") {
         return ChainType::SIGNET;
-    } else if (chain == "regtest") {
+    } else if (chain == "bitcoin2dev") {
         return ChainType::REGTEST;
     } else {
         return std::nullopt;
