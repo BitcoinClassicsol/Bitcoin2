@@ -27,3 +27,21 @@ target/
 /guix-build-*
 
 /ci/scratch/
+
+# Bitcoin2 runtime and local test data
+/build*/
+**/__pycache__/
+*.pyc
+*.exe
+.local/
+*.log
+*.cookie
+*.dat
+**/wallets/
+**/node_modules/
+**/bitcoin2test/
+**/bitcoin2dev/
+**/host.conf
+*.env
+!/bitcoin2.patch
+!/src/node/data/ip_asn.dat

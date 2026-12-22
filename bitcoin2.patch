@@ -1,0 +1,925 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 350e611..62e8899 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -26,7 +26,7 @@ get_directory_property(precious_variables CACHE_VARIABLES)
+ #=============================
+ # Project / Package metadata
+ #=============================
+-set(CLIENT_NAME "Bitcoin Core")
++set(CLIENT_NAME "Bitcoin2")
+ set(CLIENT_VERSION_MAJOR 32)
+ set(CLIENT_VERSION_MINOR 1)
+ set(CLIENT_VERSION_BUILD 0)
+@@ -63,7 +63,7 @@ if(CLIENT_VERSION_RC GREATER 0)
+ endif()
+ 
+ set(COPYRIGHT_HOLDERS "The %s developers")
+-set(COPYRIGHT_HOLDERS_FINAL "The ${CLIENT_NAME} developers")
++set(COPYRIGHT_HOLDERS_FINAL "The Bitcoin Core developers and Bitcoin2 contributors")
+ set(CLIENT_BUGREPORT "https://github.com/bitcoin/bitcoin/issues")
+ 
+ #=============================
+@@ -100,12 +100,12 @@ endif()
+ #=============================
+ include(CMakeDependentOption)
+ # When adding a new option, end the <help_text> with a full stop for consistency.
+-option(BUILD_BITCOIN_BIN "Build bitcoin executable." ON)
++option(BUILD_BITCOIN_BIN "Build unsupported upstream dispatcher." OFF)
+ option(BUILD_DAEMON "Build bitcoind executable." ON)
+ option(BUILD_GUI "Build bitcoin-qt executable." OFF)
+ option(BUILD_CLI "Build bitcoin-cli executable." ON)
+ 
+-option(BUILD_TESTS "Build test_bitcoin and other unit test executables." ON)
++option(BUILD_TESTS "Build upstream tests for porting." OFF)
+ option(BUILD_TX "Build bitcoin-tx executable." ${BUILD_TESTS})
+ option(BUILD_UTIL "Build bitcoin-util executable." ${BUILD_TESTS})
+ cmake_dependent_option(BUILD_GUI_TESTS "Build test_bitcoin-qt executable." ON "BUILD_GUI;BUILD_TESTS" OFF)
+@@ -115,13 +115,13 @@ option(BUILD_KERNEL_LIB "Build experimental bitcoinkernel library." ${BUILD_UTIL
+ cmake_dependent_option(BUILD_KERNEL_TEST "Build tests for the experimental bitcoinkernel library." ON "BUILD_KERNEL_LIB" OFF)
+ 
+ option(ENABLE_WALLET "Enable wallet." ON)
+-cmake_dependent_option(BUILD_WALLET_TOOL "Build bitcoin-wallet tool." ${BUILD_TESTS} "ENABLE_WALLET" OFF)
++cmake_dependent_option(BUILD_WALLET_TOOL "Build bitcoin2-wallet tool." ON "ENABLE_WALLET" OFF)
+ 
+ option(ENABLE_EXTERNAL_SIGNER "Enable external signer support." ON)
+ option(WITH_ZMQ "Enable ZMQ notifications." OFF)
+-cmake_dependent_option(ENABLE_IPC "Build multiprocess bitcoin-node and bitcoin-gui executables in addition to monolithic bitcoind and bitcoin-qt executables." ON "NOT WIN32" OFF)
++cmake_dependent_option(ENABLE_IPC "Build multiprocess bitcoin-node and bitcoin-gui executables in addition to monolithic bitcoind and bitcoin-qt executables." OFF "NOT WIN32" OFF)
+ cmake_dependent_option(WITH_EXTERNAL_LIBMULTIPROCESS "Build with external libmultiprocess library instead of with local git subtree when ENABLE_IPC is enabled. This is not normally recommended, but can be useful for developing libmultiprocess itself." OFF "ENABLE_IPC" OFF)
+-option(WITH_EMBEDDED_ASMAP "Embed default ASMap data." ON)
++option(WITH_EMBEDDED_ASMAP "Embed default ASMap data." OFF)
+ option(WITH_USDT "Enable tracepoints for Userspace, Statically Defined Tracing." OFF)
+ 
+ cmake_dependent_option(WITH_QRENCODE "Enable QR code support." ON "BUILD_GUI" OFF)
+@@ -135,7 +135,7 @@ option(REDUCE_EXPORTS "Attempt to reduce exported symbols in the resulting execu
+ option(CMAKE_COMPILE_WARNING_AS_ERROR "Treat compiler warnings as errors." OFF)
+ option(WITH_CCACHE "Attempt to use ccache for compiling." ON)
+ 
+-option(INSTALL_MAN "Install man pages." ON)
++option(INSTALL_MAN "Install upstream man pages." OFF)
+ 
+ set(APPEND_CPPFLAGS "" CACHE STRING "Preprocessor flags that are appended to the command line after all other flags added by the build system. This variable is intended for debugging and special builds.")
+ set(APPEND_CFLAGS "" CACHE STRING "C compiler flags that are appended to the command line after all other flags added by the build system. This variable is intended for debugging and special builds.")
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index f787d3b..a83793c 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -443,3 +443,13 @@ endif()
+ if(BUILD_FUZZ_BINARY)
+   add_subdirectory(test/fuzz)
+ endif()
++
++# Keep Bitcoin2 binaries separate from the upstream tools on the same host.
++foreach(pair IN ITEMS "bitcoind,bitcoin2d" "bitcoin-cli,bitcoin2-cli" "bitcoin-wallet,bitcoin2-wallet" "bitcoin-qt,bitcoin2-qt")
++  string(REPLACE "," ";" names "${pair}")
++  list(GET names 0 target)
++  list(GET names 1 output)
++  if(TARGET ${target})
++    set_target_properties(${target} PROPERTIES OUTPUT_NAME "${output}")
++  endif()
++endforeach()
+diff --git a/src/bitcoin-cli-res.rc b/src/bitcoin-cli-res.rc
+index dd7f01b..8afe04f 100644
+--- a/src/bitcoin-cli-res.rc
++++ b/src/bitcoin-cli-res.rc
+@@ -15,13 +15,13 @@ BEGIN
+         BLOCK "040904E4" // U.S. English - multilingual (hex)
+         BEGIN
+             VALUE "CompanyName",        CLIENT_NAME " project"
+-            VALUE "FileDescription",    "bitcoin-cli (JSON-RPC client for " CLIENT_NAME ")"
++            VALUE "FileDescription",    "bitcoin2-cli (JSON-RPC client for " CLIENT_NAME ")"
+             VALUE "FileVersion",        CLIENT_VERSION_STRING
+-            VALUE "InternalName",       "bitcoin-cli"
++            VALUE "InternalName",       "bitcoin2-cli"
+             VALUE "LegalCopyright",     COPYRIGHT_STR
+             VALUE "LegalTrademarks1",   "Distributed under the MIT software license, see the accompanying file COPYING or http://www.opensource.org/licenses/mit-license.php."
+-            VALUE "OriginalFilename",   "bitcoin-cli.exe"
+-            VALUE "ProductName",        "bitcoin-cli"
++            VALUE "OriginalFilename",   "bitcoin2-cli.exe"
++            VALUE "ProductName",        "bitcoin2-cli"
+             VALUE "ProductVersion",     CLIENT_VERSION_STRING
+         END
+     END
+diff --git a/src/bitcoin-cli.cpp b/src/bitcoin-cli.cpp
+index c4510e3..5dcd1d3 100644
+--- a/src/bitcoin-cli.cpp
++++ b/src/bitcoin-cli.cpp
+@@ -142,10 +142,7 @@ static void SetupCliArgs(ArgsManager& argsman)
+ {
+     SetupHelpOptions(argsman);
+ 
+-    const auto defaultBaseParams = CreateBaseChainParams(ChainType::MAIN);
+-    const auto testnetBaseParams = CreateBaseChainParams(ChainType::TESTNET);
+     const auto testnet4BaseParams = CreateBaseChainParams(ChainType::TESTNET4);
+-    const auto signetBaseParams = CreateBaseChainParams(ChainType::SIGNET);
+     const auto regtestBaseParams = CreateBaseChainParams(ChainType::REGTEST);
+ 
+     argsman.AddArg("-version", "Print version and exit", ArgsManager::ALLOW_ANY, OptionsCategory::OPTIONS);
+@@ -154,7 +151,7 @@ static void SetupCliArgs(ArgsManager& argsman)
+     argsman.AddArg("-generate",
+                    strprintf("Generate blocks, equivalent to RPC getnewaddress followed by RPC generatetoaddress. Optional positional integer "
+                              "arguments are number of blocks to generate (default: %s) and maximum iterations to try (default: %s), equivalent to "
+-                             "RPC generatetoaddress nblocks and maxtries arguments. Example: bitcoin-cli -generate 4 1000",
++                             "RPC generatetoaddress nblocks and maxtries arguments. Example: bitcoin2-cli -generate 4 1000",
+                              DEFAULT_NBLOCKS, DEFAULT_MAX_TRIES),
+                    ArgsManager::ALLOW_ANY, OptionsCategory::CLI_COMMANDS);
+     argsman.AddArg("-addrinfo", "Get the number of addresses known to the node, per network and total.", ArgsManager::ALLOW_ANY, OptionsCategory::CLI_COMMANDS);
+@@ -169,11 +166,11 @@ static void SetupCliArgs(ArgsManager& argsman)
+     argsman.AddArg("-rpcconnect=<ip>", strprintf("Send commands to node running on <ip> (default: %s)", DEFAULT_RPCCONNECT), ArgsManager::ALLOW_ANY, OptionsCategory::OPTIONS);
+     argsman.AddArg("-rpccookiefile=<loc>", "Location of the auth cookie. Relative paths will be prefixed by a net-specific datadir location. (default: data dir)", ArgsManager::ALLOW_ANY, OptionsCategory::OPTIONS);
+     argsman.AddArg("-rpcpassword=<pw>", "Password for JSON-RPC connections", ArgsManager::ALLOW_ANY, OptionsCategory::OPTIONS);
+-    argsman.AddArg("-rpcport=<port>", strprintf("Connect to JSON-RPC on <port> (default: %u, testnet: %u, testnet4: %u, signet: %u, regtest: %u)", defaultBaseParams->RPCPort(), testnetBaseParams->RPCPort(), testnet4BaseParams->RPCPort(), signetBaseParams->RPCPort(), regtestBaseParams->RPCPort()), ArgsManager::ALLOW_ANY | ArgsManager::NETWORK_ONLY, OptionsCategory::OPTIONS);
++    argsman.AddArg("-rpcport=<port>", strprintf("Connect to JSON-RPC on <port> (bitcoin2dev default: %u, bitcoin2test: %u)", regtestBaseParams->RPCPort(), testnet4BaseParams->RPCPort()), ArgsManager::ALLOW_ANY | ArgsManager::NETWORK_ONLY, OptionsCategory::OPTIONS);
+     argsman.AddArg("-rpcuser=<user>", "Username for JSON-RPC connections", ArgsManager::ALLOW_ANY, OptionsCategory::OPTIONS);
+     argsman.AddArg("-rpcwait", "Wait for RPC server to start", ArgsManager::ALLOW_ANY, OptionsCategory::OPTIONS);
+     argsman.AddArg("-rpcwaittimeout=<n>", strprintf("Timeout in seconds to wait for the RPC server to start, or 0 for no timeout. (default: %d)", DEFAULT_WAIT_CLIENT_TIMEOUT), ArgsManager::ALLOW_ANY | ArgsManager::DISALLOW_NEGATION, OptionsCategory::OPTIONS);
+-    argsman.AddArg("-rpcwallet=<walletname>", "Send RPC for non-default wallet on RPC server (needs to exactly match corresponding -wallet option passed to bitcoind). This changes the RPC endpoint used, e.g. http://127.0.0.1:8332/wallet/<walletname>", ArgsManager::ALLOW_ANY, OptionsCategory::OPTIONS);
++    argsman.AddArg("-rpcwallet=<walletname>", "Send RPC for non-default wallet on RPC server (needs to exactly match corresponding -wallet option passed to bitcoin2d). This changes the RPC endpoint used, e.g. http://127.0.0.1:28443/wallet/<walletname>", ArgsManager::ALLOW_ANY, OptionsCategory::OPTIONS);
+     argsman.AddArg("-stdin", "Read extra arguments from standard input, one per line until EOF/Ctrl-D (recommended for sensitive information such as passphrases). When combined with -stdinrpcpass, the first line from standard input is used for the RPC password.", ArgsManager::ALLOW_ANY, OptionsCategory::OPTIONS);
+     argsman.AddArg("-stdinrpcpass", "Read RPC password from standard input as a single line. When combined with -stdin, the first line from standard input is used for the RPC password. When combined with -stdinwalletpassphrase, -stdinrpcpass consumes the first line, and -stdinwalletpassphrase consumes the second.", ArgsManager::ALLOW_ANY, OptionsCategory::OPTIONS);
+     argsman.AddArg("-stdinwalletpassphrase", "Read wallet passphrase from standard input as a single line. When combined with -stdin, the first line from standard input is used for the wallet passphrase.", ArgsManager::ALLOW_ANY, OptionsCategory::OPTIONS);
+@@ -216,15 +213,15 @@ static int AppInitRPC(int argc, char* argv[])
+             strUsage += FormatParagraph(LicenseInfo());
+         } else {
+             strUsage += "\n"
+-                "The bitcoin-cli utility provides a command line interface to interact with a " CLIENT_NAME " RPC server.\n"
++                "The bitcoin2-cli utility provides a command line interface to interact with a " CLIENT_NAME " RPC server.\n"
+                 "\nIt can be used to query network information, manage wallets, create or broadcast transactions, and control the " CLIENT_NAME " server.\n"
+                 "\nUse the \"help\" command to list all commands. Use \"help <command>\" to show help for that command.\n"
+                 "The -named option allows you to specify parameters using the key=value format, eliminating the need to pass unused positional parameters.\n"
+                 "\n"
+-                "Usage: bitcoin-cli [options] <command> [params]\n"
+-                "or:    bitcoin-cli [options] -named <command> [name=value]...\n"
+-                "or:    bitcoin-cli [options] help\n"
+-                "or:    bitcoin-cli [options] help <command>\n"
++                "Usage: bitcoin2-cli [options] <command> [params]\n"
++                "or:    bitcoin2-cli [options] -named <command> [name=value]...\n"
++                "or:    bitcoin2-cli [options] help\n"
++                "or:    bitcoin2-cli [options] help <command>\n"
+                 "\n";
+             strUsage += "\n" + gArgs.GetHelpMessage();
+         }
+@@ -291,7 +288,7 @@ struct AddrinfoRequestHandler : BaseRequestHandler {
+     {
+         if (!reply["error"].isNull()) {
+             if (reply["error"]["code"].getInt<int>() == RPC_METHOD_NOT_FOUND) {
+-                throw std::runtime_error("-addrinfo requires bitcoind v26.0 or later which supports getaddrmaninfo RPC. Please upgrade your node or use bitcoin-cli from the same version.");
++                throw std::runtime_error("-addrinfo requires bitcoin2d v26.0 or later which supports getaddrmaninfo RPC. Please upgrade your node or use bitcoin2-cli from the same version.");
+             }
+             return reply;
+         }
+@@ -491,15 +488,15 @@ public:
+                 n = *res;
+                 m_details_level = std::min(n, NETINFO_MAX_LEVEL);
+             } else {
+-                throw std::runtime_error(strprintf("invalid -netinfo level argument: %s\nFor more information, run: bitcoin-cli -netinfo help", args.at(0)));
++                throw std::runtime_error(strprintf("invalid -netinfo level argument: %s\nFor more information, run: bitcoin2-cli -netinfo help", args.at(0)));
+             }
+             if (args.size() > 1) {
+                 if (std::string_view s{args.at(1)}; n && (s == "o" || s == "outonly")) {
+                     m_outbound_only_selected = true;
+                 } else if (n) {
+-                    throw std::runtime_error(strprintf("invalid -netinfo outonly argument: %s\nFor more information, run: bitcoin-cli -netinfo help", s));
++                    throw std::runtime_error(strprintf("invalid -netinfo outonly argument: %s\nFor more information, run: bitcoin2-cli -netinfo help", s));
+                 } else {
+-                    throw std::runtime_error(strprintf("invalid -netinfo outonly argument: %s\nThe outonly argument is only valid for a level greater than 0 (the first argument). For more information, run: bitcoin-cli -netinfo help", s));
++                    throw std::runtime_error(strprintf("invalid -netinfo outonly argument: %s\nThe outonly argument is only valid for a level greater than 0 (the first argument). For more information, run: bitcoin2-cli -netinfo help", s));
+                 }
+             }
+         }
+@@ -517,7 +514,7 @@ public:
+ 
+         const UniValue& networkinfo{batch[ID_NETWORKINFO]["result"]};
+         if (networkinfo["version"].getInt<int>() < 209900) {
+-            throw std::runtime_error("-netinfo requires bitcoind server to be running v0.21.0 and up");
++            throw std::runtime_error("-netinfo requires bitcoin2d server to be running v0.21.0 and up");
+         }
+         const int64_t time_now{TicksSinceEpoch<std::chrono::seconds>(CliClock::now())};
+ 
+@@ -742,17 +739,17 @@ public:
+         "* The local addresses table lists each local address broadcast by the node, the port, and the score.\n\n"
+         "Examples:\n\n"
+         "Peer counts table of reachable networks and list of local addresses\n"
+-        "> bitcoin-cli -netinfo\n\n"
++        "> bitcoin2-cli -netinfo\n\n"
+         "The same, preceded by a peers listing without address and version columns\n"
+-        "> bitcoin-cli -netinfo 1\n\n"
++        "> bitcoin2-cli -netinfo 1\n\n"
+         "Full dashboard\n"
+-        + strprintf("> bitcoin-cli -netinfo %d\n\n", NETINFO_MAX_LEVEL) +
++        + strprintf("> bitcoin2-cli -netinfo %d\n\n", NETINFO_MAX_LEVEL) +
+         "Full dashboard, but with outbound peers only\n"
+-        + strprintf("> bitcoin-cli -netinfo %d outonly\n\n", NETINFO_MAX_LEVEL) +
++        + strprintf("> bitcoin2-cli -netinfo %d outonly\n\n", NETINFO_MAX_LEVEL) +
+         "Full live dashboard, adjust --interval or --no-title as needed (Linux)\n"
+-        + strprintf("> watch --interval 1 --no-title bitcoin-cli -netinfo %d\n\n", NETINFO_MAX_LEVEL) +
++        + strprintf("> watch --interval 1 --no-title bitcoin2-cli -netinfo %d\n\n", NETINFO_MAX_LEVEL) +
+         "See this help\n"
+-        "> bitcoin-cli -netinfo help\n"};
++        "> bitcoin2-cli -netinfo help\n"};
+ };
+ 
+ /** Process RPC generatetoaddress request. */
+@@ -806,10 +803,10 @@ static std::optional<UniValue> CallIPC(BaseRequestHandler* rh, const std::string
+         throw std::runtime_error("-rpcconnect and -ipcconnect options cannot both be enabled");
+     }
+ 
+-    std::unique_ptr<interfaces::Init> local_init{interfaces::MakeBasicInit("bitcoin-cli")};
++    std::unique_ptr<interfaces::Init> local_init{interfaces::MakeBasicInit("bitcoin2-cli")};
+     if (!local_init || !local_init->ipc()) {
+         if (ipcconnect == "auto") return {}; // Use HTTP if -ipcconnect=auto is set and there is no IPC support.
+-        throw std::runtime_error("bitcoin-cli was not built with IPC support");
++        throw std::runtime_error("bitcoin2-cli was not built with IPC support");
+     }
+ 
+     std::unique_ptr<interfaces::Init> node_init;
+@@ -1229,8 +1226,8 @@ static UniValue CallRPC(BaseRequestHandler* rh, const std::string& strMethod, co
+     } catch (const CConnectionFailed& e) {
+         const std::string formatted_error{*e.what() ? strprintf(" (%s)", e.what()) : ""};
+         throw CConnectionFailed(strprintf("Error while attempting to communicate with server %s:%d%s\n\n"
+-                    "Make sure the bitcoind server is running and that you are connecting to the correct RPC port.\n"
+-                    "Use \"bitcoin-cli -help\" for more info.",
++                    "Make sure the bitcoin2d server is running and that you are connecting to the correct RPC port.\n"
++                    "Use \"bitcoin2-cli -help\" for more info.",
+                     host, port, formatted_error));
+     }
+ 
+@@ -1343,7 +1340,7 @@ static void ParseError(const UniValue& error, std::string& strPrint, int& nRet)
+         }
+         if (err_code.isNum() && err_code.getInt<int>() == RPC_WALLET_NOT_SPECIFIED) {
+             strPrint += " Or for the CLI, specify the \"-rpcwallet=<walletname>\" option before the command";
+-            strPrint += " (run \"bitcoin-cli -h\" for help or \"bitcoin-cli listwallets\" to see which wallets are currently loaded).";
++            strPrint += " (run \"bitcoin2-cli -h\" for help or \"bitcoin2-cli listwallets\" to see which wallets are currently loaded).";
+         }
+     } else {
+         strPrint = "error: " + error.write();
+diff --git a/src/bitcoin-wallet-res.rc b/src/bitcoin-wallet-res.rc
+index cc3f272..8efdd0b 100644
+--- a/src/bitcoin-wallet-res.rc
++++ b/src/bitcoin-wallet-res.rc
+@@ -15,13 +15,13 @@ BEGIN
+         BLOCK "040904E4" // U.S. English - multilingual (hex)
+         BEGIN
+             VALUE "CompanyName",        CLIENT_NAME " project"
+-            VALUE "FileDescription",    "bitcoin-wallet (CLI tool for " CLIENT_NAME " wallets)"
++            VALUE "FileDescription",    "bitcoin2-wallet (CLI tool for " CLIENT_NAME " wallets)"
+             VALUE "FileVersion",        CLIENT_VERSION_STRING
+-            VALUE "InternalName",       "bitcoin-wallet"
++            VALUE "InternalName",       "bitcoin2-wallet"
+             VALUE "LegalCopyright",     COPYRIGHT_STR
+             VALUE "LegalTrademarks1",   "Distributed under the MIT software license, see the accompanying file COPYING or http://www.opensource.org/licenses/mit-license.php."
+-            VALUE "OriginalFilename",   "bitcoin-wallet.exe"
+-            VALUE "ProductName",        "bitcoin-wallet"
++            VALUE "OriginalFilename",   "bitcoin2-wallet.exe"
++            VALUE "ProductName",        "bitcoin2-wallet"
+             VALUE "ProductVersion",     CLIENT_VERSION_STRING
+         END
+     END
+diff --git a/src/bitcoin-wallet.cpp b/src/bitcoin-wallet.cpp
+index ade6d29..8619ad9 100644
+--- a/src/bitcoin-wallet.cpp
++++ b/src/bitcoin-wallet.cpp
+@@ -58,17 +58,17 @@ static std::optional<int> WalletAppInit(ArgsManager& args, int argc, char* argv[
+     }
+     const bool missing_args{argc < 2};
+     if (missing_args || HelpRequested(args) || args.GetBoolArg("-version", false)) {
+-        std::string strUsage = strprintf("%s bitcoin-wallet utility version", CLIENT_NAME) + " " + FormatFullVersion() + "\n";
++        std::string strUsage = strprintf("%s bitcoin2-wallet utility version", CLIENT_NAME) + " " + FormatFullVersion() + "\n";
+ 
+         if (args.GetBoolArg("-version", false)) {
+             strUsage += FormatParagraph(LicenseInfo());
+         } else {
+             strUsage += "\n"
+-                "bitcoin-wallet is an offline tool for creating and interacting with " CLIENT_NAME " wallet files.\n\n"
+-                "By default bitcoin-wallet will act on wallets in the default mainnet wallet directory in the datadir.\n\n"
++                "bitcoin2-wallet is an offline tool for creating and interacting with " CLIENT_NAME " wallet files.\n\n"
++                "By default bitcoin2-wallet will act on wallets in the selected Bitcoin2 wallet directory in the datadir.\n\n"
+                 "To change the target wallet, use the -datadir, -wallet and (test)chain selection arguments.\n"
+                 "\n"
+-                "Usage: bitcoin-wallet [options] <command>\n"
++                "Usage: bitcoin2-wallet [options] <command>\n"
+                 "\n";
+             strUsage += "\n" + args.GetHelpMessage();
+         }
+@@ -118,7 +118,7 @@ MAIN_FUNCTION
+ 
+     const auto command = args.GetCommand();
+     if (!command) {
+-        tfm::format(std::cerr, "No method provided. Run `bitcoin-wallet -help` for valid methods.\n");
++        tfm::format(std::cerr, "No method provided. Run `bitcoin2-wallet -help` for valid methods.\n");
+         return EXIT_FAILURE;
+     }
+     if (command->args.size() != 0) {
+diff --git a/src/bitcoind-res.rc b/src/bitcoind-res.rc
+index 3a512c3..85bf126 100644
+--- a/src/bitcoind-res.rc
++++ b/src/bitcoind-res.rc
+@@ -15,13 +15,13 @@ BEGIN
+         BLOCK "040904E4" // U.S. English - multilingual (hex)
+         BEGIN
+             VALUE "CompanyName",        CLIENT_NAME " project"
+-            VALUE "FileDescription",    "bitcoind (Bitcoin node with a JSON-RPC server)"
++            VALUE "FileDescription",    "bitcoin2d (Bitcoin2 test node with a JSON-RPC server)"
+             VALUE "FileVersion",        CLIENT_VERSION_STRING
+-            VALUE "InternalName",       "bitcoind"
++            VALUE "InternalName",       "bitcoin2d"
+             VALUE "LegalCopyright",     COPYRIGHT_STR
+             VALUE "LegalTrademarks1",   "Distributed under the MIT software license, see the accompanying file COPYING or http://www.opensource.org/licenses/mit-license.php."
+-            VALUE "OriginalFilename",   "bitcoind.exe"
+-            VALUE "ProductName",        "bitcoind"
++            VALUE "OriginalFilename",   "bitcoin2d.exe"
++            VALUE "ProductName",        "bitcoin2d"
+             VALUE "ProductVersion",     CLIENT_VERSION_STRING
+         END
+     END
+diff --git a/src/bitcoind.cpp b/src/bitcoind.cpp
+index 88e73be..7d1de89 100644
+--- a/src/bitcoind.cpp
++++ b/src/bitcoind.cpp
+@@ -128,7 +128,7 @@ static bool ParseArgs(NodeContext& node, int argc, char* argv[])
+     // Error out when loose non-argument tokens are encountered on command line
+     for (int i = 1; i < argc; i++) {
+         if (!IsSwitchChar(argv[i][0])) {
+-            return InitError(Untranslated(strprintf("Command line contains unexpected token '%s', see bitcoind -h for a list of options.", argv[i])));
++            return InitError(Untranslated(strprintf("Command line contains unexpected token '%s', see bitcoin2d -h for a list of options.", argv[i])));
+         }
+     }
+     return true;
+@@ -149,12 +149,12 @@ static bool ProcessInitCommands(interfaces::Init& init, ArgsManager& args)
+             strUsage += FormatParagraph(LicenseInfo());
+         } else {
+             strUsage += "\n"
+-                "The " CLIENT_NAME " daemon (bitcoind) is a headless program that connects to the Bitcoin network to validate and relay transactions and blocks, as well as relaying addresses.\n\n"
+-                "It provides the backbone of the Bitcoin network and its RPC, REST and ZMQ services can provide various transaction, block and address-related services.\n\n"
++                "The " CLIENT_NAME " daemon (bitcoin2d) is a headless program that connects to the selected Bitcoin2 development network to validate and relay transactions and blocks, as well as relaying addresses.\n\n"
++                "Use disposable wallets with test coins only. Bitcoin2 mainnet is disabled.\n\n"
+                 "There is an optional wallet component which provides transaction services.\n\n"
+                 "It can be used in a headless environment or as part of a server setup.\n"
+                 "\n"
+-                "Usage: bitcoind [options]\n"
++                "Usage: bitcoin2d [options]\n"
+                 "\n";
+             strUsage += args.GetHelpMessage();
+         }
+diff --git a/src/chainparamsbase.cpp b/src/chainparamsbase.cpp
+index f62e455..85de573 100644
+--- a/src/chainparamsbase.cpp
++++ b/src/chainparamsbase.cpp
+@@ -13,16 +13,16 @@
+ 
+ void SetupChainParamsBaseOptions(ArgsManager& argsman)
+ {
+-    argsman.AddArg("-chain=<chain>", "Use the chain <chain> (default: main). Allowed values: " LIST_CHAIN_NAMES, ArgsManager::ALLOW_ANY, OptionsCategory::CHAINPARAMS);
++    argsman.AddArg("-chain=<chain>", "Use the chain <chain> (default: bitcoin2dev). Allowed values: " LIST_CHAIN_NAMES, ArgsManager::ALLOW_ANY, OptionsCategory::CHAINPARAMS);
+     argsman.AddArg("-regtest", "Enter regression test mode, which uses a special chain in which blocks can be solved instantly. "
+-                 "This is intended for regression testing tools and app development. Equivalent to -chain=regtest.", ArgsManager::ALLOW_ANY | ArgsManager::DEBUG_ONLY, OptionsCategory::CHAINPARAMS);
++                 "This is intended for regression testing tools and app development. Equivalent to -chain=bitcoin2dev.", ArgsManager::ALLOW_ANY | ArgsManager::DEBUG_ONLY, OptionsCategory::CHAINPARAMS);
+     argsman.AddArg("-testactivationheight=name@height.", "Set the activation height of 'name' (segwit, bip34, dersig, cltv, csv). (test-only)", ArgsManager::ALLOW_ANY | ArgsManager::DEBUG_ONLY, OptionsCategory::DEBUG_TEST);
+-    argsman.AddArg("-testnet", "Use the testnet3 chain. Equivalent to -chain=test. Support for testnet3 is deprecated and will be removed in an upcoming release. Consider moving to testnet4 now by using -testnet4.", ArgsManager::ALLOW_ANY, OptionsCategory::CHAINPARAMS);
+-    argsman.AddArg("-testnet4", "Use the testnet4 chain. Equivalent to -chain=testnet4.", ArgsManager::ALLOW_ANY, OptionsCategory::CHAINPARAMS);
++    argsman.AddArg("-testnet", "Disabled in Bitcoin2.", ArgsManager::ALLOW_ANY | ArgsManager::DEBUG_ONLY, OptionsCategory::CHAINPARAMS);
++    argsman.AddArg("-testnet4", "Use Bitcoin2 testnet. Equivalent to -chain=bitcoin2test.", ArgsManager::ALLOW_ANY, OptionsCategory::CHAINPARAMS);
+     argsman.AddArg("-vbparams=deployment:start:end[:min_activation_height]", "Use given start/end times and min_activation_height for specified version bits deployment (test-only)", ArgsManager::ALLOW_ANY | ArgsManager::DEBUG_ONLY, OptionsCategory::CHAINPARAMS);
+-    argsman.AddArg("-signet", "Use the signet chain. Equivalent to -chain=signet. Note that the network is defined by the -signetchallenge parameter", ArgsManager::ALLOW_ANY, OptionsCategory::CHAINPARAMS);
+-    argsman.AddArg("-signetchallenge", "Blocks must satisfy the given script to be considered valid (only for signet networks; defaults to the global default signet test network challenge)", ArgsManager::ALLOW_ANY | ArgsManager::DISALLOW_NEGATION, OptionsCategory::CHAINPARAMS);
+-    argsman.AddArg("-signetseednode", "Specify a seed node for the signet network, in the hostname[:port] format, e.g. sig.net:1234 (may be used multiple times to specify multiple seed nodes; defaults to the global default signet test network seed node(s))", ArgsManager::ALLOW_ANY | ArgsManager::DISALLOW_NEGATION, OptionsCategory::CHAINPARAMS);
++    argsman.AddArg("-signet", "Disabled in Bitcoin2.", ArgsManager::ALLOW_ANY | ArgsManager::DEBUG_ONLY, OptionsCategory::CHAINPARAMS);
++    argsman.AddArg("-signetchallenge", "Disabled in Bitcoin2.", ArgsManager::ALLOW_ANY | ArgsManager::DEBUG_ONLY | ArgsManager::DISALLOW_NEGATION, OptionsCategory::CHAINPARAMS);
++    argsman.AddArg("-signetseednode", "Disabled in Bitcoin2.", ArgsManager::ALLOW_ANY | ArgsManager::DEBUG_ONLY | ArgsManager::DISALLOW_NEGATION, OptionsCategory::CHAINPARAMS);
+ }
+ 
+ static std::unique_ptr<CBaseChainParams> globalChainBaseParams;
+@@ -45,11 +45,11 @@ std::unique_ptr<CBaseChainParams> CreateBaseChainParams(const ChainType chain)
+     case ChainType::TESTNET:
+         return std::make_unique<CBaseChainParams>("testnet3", 18332);
+     case ChainType::TESTNET4:
+-        return std::make_unique<CBaseChainParams>("testnet4", 48332);
++        return std::make_unique<CBaseChainParams>("bitcoin2test", 28432);
+     case ChainType::SIGNET:
+         return std::make_unique<CBaseChainParams>("signet", 38332);
+     case ChainType::REGTEST:
+-        return std::make_unique<CBaseChainParams>("regtest", 18443);
++        return std::make_unique<CBaseChainParams>("bitcoin2dev", 28443);
+     }
+     assert(false);
+ }
+diff --git a/src/chainparamsbase.h b/src/chainparamsbase.h
+index 1407f19..7f6695b 100644
+--- a/src/chainparamsbase.h
++++ b/src/chainparamsbase.h
+@@ -52,6 +52,6 @@ const CBaseChainParams& BaseParams();
+ void SelectBaseParams(ChainType chain);
+ 
+ /** List of possible chain / network names  */
+-#define LIST_CHAIN_NAMES "main, test, testnet4, signet, regtest"
++#define LIST_CHAIN_NAMES "bitcoin2dev, bitcoin2test"
+ 
+ #endif // BITCOIN_CHAINPARAMSBASE_H
+diff --git a/src/clientversion.cpp b/src/clientversion.cpp
+index ffa5fba..b5ffacd 100644
+--- a/src/clientversion.cpp
++++ b/src/clientversion.cpp
+@@ -19,7 +19,7 @@ using util::Join;
+  * for both bitcoind and bitcoin-qt, to make it harder for attackers to
+  * target servers or GUI users specifically.
+  */
+-const std::string UA_NAME("Satoshi");
++const std::string UA_NAME("Bitcoin2");
+ 
+ 
+ #include <bitcoin-build-info.h> // IWYU pragma: keep
+diff --git a/src/common/args.cpp b/src/common/args.cpp
+index 97b37eb..5baea88 100644
+--- a/src/common/args.cpp
++++ b/src/common/args.cpp
+@@ -32,7 +32,7 @@
+ #include <utility>
+ #include <variant>
+ 
+-const char * const BITCOIN_CONF_FILENAME = "bitcoin.conf";
++const char * const BITCOIN_CONF_FILENAME = "bitcoin2.conf";
+ const char * const BITCOIN_SETTINGS_FILENAME = "settings.json";
+ 
+ ArgsManager gArgs;
+@@ -866,11 +866,11 @@ fs::path GetDefaultDataDir()
+ #ifdef WIN32
+     // Windows
+     // Check for existence of datadir in old location and keep it there
+-    fs::path legacy_path = GetSpecialFolderPath(CSIDL_APPDATA) / "Bitcoin";
++    fs::path legacy_path = GetSpecialFolderPath(CSIDL_APPDATA) / "Bitcoin2";
+     if (fs::exists(legacy_path)) return legacy_path;
+ 
+     // Otherwise, fresh installs can start in the new, "proper" location
+-    return GetSpecialFolderPath(CSIDL_LOCAL_APPDATA) / "Bitcoin";
++    return GetSpecialFolderPath(CSIDL_LOCAL_APPDATA) / "Bitcoin2";
+ #else
+     fs::path pathRet;
+     char* pszHome = getenv("HOME");
+@@ -880,10 +880,10 @@ fs::path GetDefaultDataDir()
+         pathRet = fs::path(pszHome);
+ #ifdef __APPLE__
+     // macOS
+-    return pathRet / "Library/Application Support/Bitcoin";
++    return pathRet / "Library/Application Support/Bitcoin2";
+ #else
+     // Unix-like
+-    return pathRet / ".bitcoin";
++    return pathRet / ".bitcoin2";
+ #endif
+ #endif
+ }
+@@ -941,6 +941,9 @@ std::variant<ChainType, std::string> ArgsManager::GetChainArg() const
+     if ((int)chain_arg.has_value() + (int)fRegTest + (int)fSigNet + (int)fTestNet + (int)fTestNet4 > 1) {
+         throw std::runtime_error("Invalid combination of -regtest, -signet, -testnet, -testnet4 and -chain. Can use at most one.");
+     }
++    if (fTestNet || fSigNet || (chain_arg && *chain_arg != "bitcoin2dev" && *chain_arg != "bitcoin2test")) {
++        throw std::runtime_error("Bitcoin2 supports only -chain=bitcoin2dev and -chain=bitcoin2test. Mainnet is disabled.");
++    }
+     if (chain_arg) {
+         if (auto parsed = ChainTypeFromString(*chain_arg)) return *parsed;
+         // Not a known string, so return original string
+@@ -950,7 +953,7 @@ std::variant<ChainType, std::string> ArgsManager::GetChainArg() const
+     if (fSigNet) return ChainType::SIGNET;
+     if (fTestNet) return ChainType::TESTNET;
+     if (fTestNet4) return ChainType::TESTNET4;
+-    return ChainType::MAIN;
++    return ChainType::REGTEST;
+ }
+ 
+ bool ArgsManager::UseDefaultSection(const std::string& arg) const
+diff --git a/src/init.cpp b/src/init.cpp
+index f3b9ea1..3ae6e70 100644
+--- a/src/init.cpp
++++ b/src/init.cpp
+@@ -481,15 +481,9 @@ void SetupServerArgs(ArgsManager& argsman, bool can_listen_ipc)
+ 
+     init::AddLoggingArgs(argsman);
+ 
+-    const auto defaultBaseParams = CreateBaseChainParams(ChainType::MAIN);
+-    const auto testnetBaseParams = CreateBaseChainParams(ChainType::TESTNET);
+     const auto testnet4BaseParams = CreateBaseChainParams(ChainType::TESTNET4);
+-    const auto signetBaseParams = CreateBaseChainParams(ChainType::SIGNET);
+     const auto regtestBaseParams = CreateBaseChainParams(ChainType::REGTEST);
+-    const auto defaultChainParams = CreateChainParams(argsman, ChainType::MAIN);
+-    const auto testnetChainParams = CreateChainParams(argsman, ChainType::TESTNET);
+     const auto testnet4ChainParams = CreateChainParams(argsman, ChainType::TESTNET4);
+-    const auto signetChainParams = CreateChainParams(argsman, ChainType::SIGNET);
+     const auto regtestChainParams = CreateChainParams(argsman, ChainType::REGTEST);
+ 
+     // Hidden Options
+@@ -502,7 +496,7 @@ void SetupServerArgs(ArgsManager& argsman, bool can_listen_ipc)
+ #if HAVE_SYSTEM
+     argsman.AddArg("-alertnotify=<cmd>", "Execute command when an alert is raised (%s in cmd is replaced by message)", ArgsManager::ALLOW_ANY, OptionsCategory::OPTIONS);
+ #endif
+-    argsman.AddArg("-assumevalid=<hex>", strprintf("If this block is in the chain assume that it and its ancestors are valid and potentially skip their script verification (0 to verify all, default: %s, testnet3: %s, testnet4: %s, signet: %s)", defaultChainParams->GetConsensus().defaultAssumeValid.GetHex(), testnetChainParams->GetConsensus().defaultAssumeValid.GetHex(), testnet4ChainParams->GetConsensus().defaultAssumeValid.GetHex(), signetChainParams->GetConsensus().defaultAssumeValid.GetHex()), ArgsManager::ALLOW_ANY, OptionsCategory::OPTIONS);
++    argsman.AddArg("-assumevalid=<hex>", strprintf("If this block is in the chain assume that it and its ancestors are valid and potentially skip their script verification (0 to verify all, bitcoin2dev default: %s, bitcoin2test: %s)", regtestChainParams->GetConsensus().defaultAssumeValid.GetHex(), testnet4ChainParams->GetConsensus().defaultAssumeValid.GetHex()), ArgsManager::ALLOW_ANY, OptionsCategory::OPTIONS);
+     argsman.AddArg("-blocksdir=<dir>", "Specify directory to hold blocks subdirectory for *.dat files (default: <datadir>)", ArgsManager::ALLOW_ANY, OptionsCategory::OPTIONS);
+     argsman.AddArg("-blocksxor",
+                    strprintf("Whether an XOR-key applies to blocksdir *.dat files. "
+@@ -527,7 +521,7 @@ void SetupServerArgs(ArgsManager& argsman, bool can_listen_ipc)
+     argsman.AddArg("-loadblock=<file>", "Imports blocks from an external file on startup. Obfuscated blocks are not supported.", ArgsManager::ALLOW_ANY, OptionsCategory::OPTIONS);
+     argsman.AddArg("-maxmempool=<n>", strprintf("Keep the transaction memory pool below <n> megabytes (default: %u)", DEFAULT_MAX_MEMPOOL_SIZE_MB), ArgsManager::ALLOW_ANY, OptionsCategory::OPTIONS);
+     argsman.AddArg("-mempoolexpiry=<n>", strprintf("Do not keep transactions in the mempool longer than <n> hours (default: %u)", DEFAULT_MEMPOOL_EXPIRY_HOURS), ArgsManager::ALLOW_ANY, OptionsCategory::OPTIONS);
+-    argsman.AddArg("-minimumchainwork=<hex>", strprintf("Minimum work assumed to exist on a valid chain in hex (default: %s, testnet3: %s, testnet4: %s, signet: %s)", defaultChainParams->GetConsensus().nMinimumChainWork.GetHex(), testnetChainParams->GetConsensus().nMinimumChainWork.GetHex(), testnet4ChainParams->GetConsensus().nMinimumChainWork.GetHex(), signetChainParams->GetConsensus().nMinimumChainWork.GetHex()), ArgsManager::ALLOW_ANY | ArgsManager::DEBUG_ONLY, OptionsCategory::OPTIONS);
++    argsman.AddArg("-minimumchainwork=<hex>", strprintf("Minimum work assumed to exist on a valid chain in hex (bitcoin2dev default: %s, bitcoin2test: %s)", regtestChainParams->GetConsensus().nMinimumChainWork.GetHex(), testnet4ChainParams->GetConsensus().nMinimumChainWork.GetHex()), ArgsManager::ALLOW_ANY | ArgsManager::DEBUG_ONLY, OptionsCategory::OPTIONS);
+     argsman.AddArg("-par=<n>", strprintf("Set the number of script verification threads (0 = auto, up to %d, <0 = leave that many cores free, default: %d)",
+         MAX_SCRIPTCHECK_THREADS, DEFAULT_SCRIPTCHECK_THREADS), ArgsManager::ALLOW_ANY, OptionsCategory::OPTIONS);
+     argsman.AddArg("-prevoutfetchthreads=<n>", strprintf("Set the number of threads used to prefetch block input prevouts from the chainstate database (0 disables, up to %d, default: %d). Negative values are rejected.", MAX_PREVOUTFETCH_THREADS, DEFAULT_PREVOUTFETCH_THREADS), ArgsManager::ALLOW_ANY, OptionsCategory::OPTIONS);
+@@ -564,7 +558,7 @@ void SetupServerArgs(ArgsManager& argsman, bool can_listen_ipc)
+                 #endif
+                 ), ArgsManager::ALLOW_ANY, OptionsCategory::CONNECTION);
+     argsman.AddArg("-bantime=<n>", strprintf("Default duration (in seconds) of manually configured bans (default: %u)", DEFAULT_MISBEHAVING_BANTIME), ArgsManager::ALLOW_ANY, OptionsCategory::CONNECTION);
+-    argsman.AddArg("-bind=<addr>[:<port>][=onion]", strprintf("Bind to given address and always listen on it (default: 0.0.0.0). Use [host]:port notation for IPv6. Append =onion to tag any incoming connections to that address and port as incoming Tor connections (default: 127.0.0.1:%u=onion, testnet3: 127.0.0.1:%u=onion, testnet4: 127.0.0.1:%u=onion, signet: 127.0.0.1:%u=onion, regtest: 127.0.0.1:%u=onion)", defaultChainParams->GetDefaultPort() + 1, testnetChainParams->GetDefaultPort() + 1, testnet4ChainParams->GetDefaultPort() + 1, signetChainParams->GetDefaultPort() + 1, regtestChainParams->GetDefaultPort() + 1), ArgsManager::ALLOW_ANY | ArgsManager::NETWORK_ONLY, OptionsCategory::CONNECTION);
++    argsman.AddArg("-bind=<addr>[:<port>][=onion]", strprintf("Bind to given address and always listen on it (default: 0.0.0.0). Use [host]:port notation for IPv6. Append =onion to tag any incoming connections to that address and port as incoming Tor connections (bitcoin2dev default: 127.0.0.1:%u=onion, bitcoin2test: 127.0.0.1:%u=onion)", regtestChainParams->GetDefaultPort() + 1, testnet4ChainParams->GetDefaultPort() + 1), ArgsManager::ALLOW_ANY | ArgsManager::NETWORK_ONLY, OptionsCategory::CONNECTION);
+     argsman.AddArg("-cjdnsreachable", "If set, then this host is configured for CJDNS (connecting to fc00::/8 addresses would lead us to the CJDNS network, see doc/cjdns.md) (default: 0)", ArgsManager::ALLOW_ANY, OptionsCategory::CONNECTION);
+     argsman.AddArg("-connect=<ip>", "Connect only to the specified node; -noconnect disables automatic connections (the rules for this peer are the same as for -addnode). This option can be specified multiple times to connect to multiple nodes.", ArgsManager::ALLOW_ANY | ArgsManager::NETWORK_ONLY, OptionsCategory::CONNECTION);
+     argsman.AddArg("-discover", "Discover own IP addresses (default: 1 when listening and no -externalip or -proxy)", ArgsManager::ALLOW_ANY, OptionsCategory::CONNECTION);
+@@ -596,7 +590,7 @@ void SetupServerArgs(ArgsManager& argsman, bool can_listen_ipc)
+     argsman.AddArg("-peerbloomfilters", strprintf("Support filtering of blocks and transaction with bloom filters (default: %u)", DEFAULT_PEERBLOOMFILTERS), ArgsManager::ALLOW_ANY, OptionsCategory::CONNECTION);
+     argsman.AddArg("-peerblockfilters", strprintf("Serve compact block filters to peers per BIP 157 (default: %u)", DEFAULT_PEERBLOCKFILTERS), ArgsManager::ALLOW_ANY, OptionsCategory::CONNECTION);
+     argsman.AddArg("-txreconciliation", strprintf("Enable transaction reconciliations per BIP 330 (default: %d)", DEFAULT_TXRECONCILIATION_ENABLE), ArgsManager::ALLOW_ANY | ArgsManager::DEBUG_ONLY, OptionsCategory::CONNECTION);
+-    argsman.AddArg("-port=<port>", strprintf("Listen for connections on <port> (default: %u, testnet3: %u, testnet4: %u, signet: %u, regtest: %u). Not relevant for I2P (see doc/i2p.md). If set to a value x, the default onion listening port will be set to x+1.", defaultChainParams->GetDefaultPort(), testnetChainParams->GetDefaultPort(), testnet4ChainParams->GetDefaultPort(), signetChainParams->GetDefaultPort(), regtestChainParams->GetDefaultPort()), ArgsManager::ALLOW_ANY | ArgsManager::NETWORK_ONLY, OptionsCategory::CONNECTION);
++    argsman.AddArg("-port=<port>", strprintf("Listen for connections on <port> (bitcoin2dev default: %u, bitcoin2test: %u). Not relevant for I2P (see doc/i2p.md). If set to a value x, the default onion listening port will be set to x+1.", regtestChainParams->GetDefaultPort(), testnet4ChainParams->GetDefaultPort()), ArgsManager::ALLOW_ANY | ArgsManager::NETWORK_ONLY, OptionsCategory::CONNECTION);
+     const std::string proxy_doc_for_value =
+ #ifdef HAVE_SOCKADDR_UN
+         "<ip>[:<port>]|unix:<path>";
+@@ -663,9 +657,9 @@ void SetupServerArgs(ArgsManager& argsman, bool can_listen_ipc)
+ 
+     argsman.AddArg("-checkblocks=<n>", strprintf("How many blocks to check at startup (default: %u, 0 = all)", DEFAULT_CHECKBLOCKS), ArgsManager::ALLOW_ANY | ArgsManager::DEBUG_ONLY, OptionsCategory::DEBUG_TEST);
+     argsman.AddArg("-checklevel=<n>", strprintf("How thorough the block verification of -checkblocks is: %s (0-4, default: %u)", Join(CHECKLEVEL_DOC, ", "), DEFAULT_CHECKLEVEL), ArgsManager::ALLOW_ANY | ArgsManager::DEBUG_ONLY, OptionsCategory::DEBUG_TEST);
+-    argsman.AddArg("-checkblockindex", strprintf("Do a consistency check for the block tree, chainstate, and other validation data structures every <n> operations. Use 0 to disable. (default: %u, regtest: %u)", defaultChainParams->DefaultConsistencyChecks(), regtestChainParams->DefaultConsistencyChecks()), ArgsManager::ALLOW_ANY | ArgsManager::DEBUG_ONLY, OptionsCategory::DEBUG_TEST);
++    argsman.AddArg("-checkblockindex", strprintf("Do a consistency check for the block tree, chainstate, and other validation data structures every <n> operations. Use 0 to disable. (bitcoin2dev default: %u, bitcoin2test: %u)", regtestChainParams->DefaultConsistencyChecks(), testnet4ChainParams->DefaultConsistencyChecks()), ArgsManager::ALLOW_ANY | ArgsManager::DEBUG_ONLY, OptionsCategory::DEBUG_TEST);
+     argsman.AddArg("-checkaddrman=<n>", strprintf("Run addrman consistency checks every <n> operations. Use 0 to disable. (default: %u)", DEFAULT_ADDRMAN_CONSISTENCY_CHECKS), ArgsManager::ALLOW_ANY | ArgsManager::DEBUG_ONLY, OptionsCategory::DEBUG_TEST);
+-    argsman.AddArg("-checkmempool=<n>", strprintf("Run mempool consistency checks every <n> transactions. Use 0 to disable. (default: %u, regtest: %u)", defaultChainParams->DefaultConsistencyChecks(), regtestChainParams->DefaultConsistencyChecks()), ArgsManager::ALLOW_ANY | ArgsManager::DEBUG_ONLY, OptionsCategory::DEBUG_TEST);
++    argsman.AddArg("-checkmempool=<n>", strprintf("Run mempool consistency checks every <n> transactions. Use 0 to disable. (bitcoin2dev default: %u, bitcoin2test: %u)", regtestChainParams->DefaultConsistencyChecks(), testnet4ChainParams->DefaultConsistencyChecks()), ArgsManager::ALLOW_ANY | ArgsManager::DEBUG_ONLY, OptionsCategory::DEBUG_TEST);
+     // Checkpoints were removed. We keep `-checkpoints` as a hidden arg to display a more user friendly error when set.
+     argsman.AddArg("-checkpoints", "", ArgsManager::ALLOW_ANY, OptionsCategory::HIDDEN);
+     argsman.AddArg("-deprecatedrpc=<method>", "Allows deprecated RPC method(s) to be used", ArgsManager::ALLOW_ANY | ArgsManager::DEBUG_ONLY, OptionsCategory::DEBUG_TEST);
+@@ -740,7 +734,7 @@ void SetupServerArgs(ArgsManager& argsman, bool can_listen_ipc)
+     argsman.AddArg("-rpccookieperms=<readable-by>", strprintf("Set permissions on the RPC auth cookie file so that it is readable by [owner|group|all] (default: owner [via umask 0077])"), ArgsManager::ALLOW_ANY, OptionsCategory::RPC);
+     argsman.AddArg("-rpcmaxconnections=<n>", strprintf("The maximum number of connected HTTP clients (default: %d)", DEFAULT_MAX_HTTP_CONNECTIONS), ArgsManager::ALLOW_ANY, OptionsCategory::RPC);
+     argsman.AddArg("-rpcpassword=<pw>", "Password for JSON-RPC connections", ArgsManager::ALLOW_ANY | ArgsManager::SENSITIVE, OptionsCategory::RPC);
+-    argsman.AddArg("-rpcport=<port>", strprintf("Listen for JSON-RPC connections on <port> (default: %u, testnet3: %u, testnet4: %u, signet: %u, regtest: %u)", defaultBaseParams->RPCPort(), testnetBaseParams->RPCPort(), testnet4BaseParams->RPCPort(), signetBaseParams->RPCPort(), regtestBaseParams->RPCPort()), ArgsManager::ALLOW_ANY | ArgsManager::NETWORK_ONLY, OptionsCategory::RPC);
++    argsman.AddArg("-rpcport=<port>", strprintf("Listen for JSON-RPC connections on <port> (bitcoin2dev default: %u, bitcoin2test: %u)", regtestBaseParams->RPCPort(), testnet4BaseParams->RPCPort()), ArgsManager::ALLOW_ANY | ArgsManager::NETWORK_ONLY, OptionsCategory::RPC);
+     argsman.AddArg("-rpcservertimeout=<n>", strprintf("Timeout during HTTP requests (default: %d)", DEFAULT_HTTP_SERVER_TIMEOUT), ArgsManager::ALLOW_ANY | ArgsManager::DEBUG_ONLY, OptionsCategory::RPC);
+     argsman.AddArg("-rpcthreads=<n>", strprintf("Set the number of threads to service RPC calls (default: %d)", DEFAULT_HTTP_THREADS), ArgsManager::ALLOW_ANY, OptionsCategory::RPC);
+     argsman.AddArg("-rpcuser=<user>", "Username for JSON-RPC connections", ArgsManager::ALLOW_ANY | ArgsManager::SENSITIVE, OptionsCategory::RPC);
+diff --git a/src/kernel/chainparams.cpp b/src/kernel/chainparams.cpp
+index a071833..425ae60 100644
+--- a/src/kernel/chainparams.cpp
++++ b/src/kernel/chainparams.cpp
+@@ -351,7 +351,7 @@ public:
+         m_chain_type = ChainType::TESTNET4;
+         consensus.signet_blocks = false;
+         consensus.signet_challenge.clear();
+-        consensus.nSubsidyHalvingInterval = 210000;
++        consensus.nSubsidyHalvingInterval = 2100000;
+         consensus.BIP34Height = 1;
+         consensus.BIP34Hash = uint256{};
+         consensus.BIP65Height = 1;
+@@ -359,10 +359,10 @@ public:
+         consensus.CSVHeight = 1;
+         consensus.SegwitHeight = 1;
+         consensus.MinBIP9WarningHeight = 0;
+-        consensus.powLimit = uint256{"00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"};
+-        consensus.nPowTargetTimespan = 14 * 24 * 60 * 60; // two weeks
+-        consensus.nPowTargetSpacing = 10 * 60;
+-        consensus.fPowAllowMinDifficultyBlocks = true;
++        consensus.powLimit = uint256{"000fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"};
++        consensus.nPowTargetTimespan = 24 * 60 * 60; // 1,440 blocks on testnet
++        consensus.nPowTargetSpacing = 60;
++        consensus.fPowAllowMinDifficultyBlocks = false;
+         consensus.enforce_BIP94 = true;
+         consensus.fPowNoRetargeting = false;
+ 
+@@ -375,79 +375,39 @@ public:
+ 
+         ApplyDeploymentOptions(opts.dep_opts);
+ 
+-        consensus.nMinimumChainWork = uint256{"000000000000000000000000000000000000000000000e346a558455ade8eca9"};
+-        consensus.defaultAssumeValid = uint256{"0000000021df65b91665a342e26ceb05e54826ad7d8fcd40316230058fa3b865"}; // 151604
+-
+-        pchMessageStart[0] = 0x1c;
+-        pchMessageStart[1] = 0x16;
+-        pchMessageStart[2] = 0x3f;
+-        pchMessageStart[3] = 0x28;
+-        nDefaultPort = 48333;
++        // Bitcoin2 has no Bitcoin bootstrap state, snapshots, or peers.
++        consensus.nMinimumChainWork = uint256{};
++        consensus.defaultAssumeValid = uint256{};
++        pchMessageStart[0] = 0xb2;
++        pchMessageStart[1] = 0xec;
++        pchMessageStart[2] = 0xd2;
++        pchMessageStart[3] = 0x74;
++        nDefaultPort = 28433;
+         nPruneAfterHeight = 1000;
+-        m_assumed_blockchain_size = 31;
+-        m_assumed_chain_state_size = 2;
+-
+-        const char* testnet4_genesis_msg = "03/May/2024 000000000000000000001ebd58c244970b3aa9d783bb001011fbe8ea8e98e00e";
+-        const CScript testnet4_genesis_script = CScript() << "000000000000000000000000000000000000000000000000000000000000000000"_hex << OP_CHECKSIG;
+-        genesis = CreateGenesisBlock(testnet4_genesis_msg,
+-                testnet4_genesis_script,
+-                1714777860,
+-                393743547,
+-                0x1d00ffff,
+-                1,
+-                50 * COIN);
++        m_assumed_blockchain_size = 0;
++        m_assumed_chain_state_size = 0;
++
++        const CScript origin = CScript() << "0390dd76925190ea3574e2abb7b2bf6cfcc97101994f11dd2b2dada81a30121b35"_hex << OP_CHECKSIG;
++        genesis = CreateGenesisBlock("Bitcoin2 / 22 Dec 2026 / Testnet / A faster way to pay", origin,
++            1797980401, 2550, 0x1f0fffff, 1, 5 * COIN);
+         consensus.hashGenesisBlock = genesis.GetHash();
+-        assert(consensus.hashGenesisBlock == uint256{"00000000da84f2bafbbc53dee25a72ae507ff4914b867c565be350b0da8bf043"});
+-        assert(genesis.hashMerkleRoot == uint256{"7aa0a7ae1e223414cb807e40cd57e667b718e42aaf9306db9102fe28912b7b4e"});
++        assert(consensus.hashGenesisBlock == uint256{"0001f52b9ee14263898d27e1c8da33303328d5e429c056c8698b9b13b46192c7"});
++        assert(genesis.hashMerkleRoot == uint256{"17314a04ffda7699efc9b22f92b59fbb1ff8cd239b6d21f79862e08564d5d324"});
+ 
+         vFixedSeeds.clear();
+         vSeeds.clear();
+-        // nodes with support for servicebits filtering should be at the top
+-        vSeeds.emplace_back("seed.testnet4.bitcoin.sprovoost.nl."); // Sjors Provoost
+-        vSeeds.emplace_back("seed.testnet4.wiz.biz."); // Jason Maurice
+-
+-        base58Prefixes[PUBKEY_ADDRESS] = std::vector<unsigned char>(1,111);
+-        base58Prefixes[SCRIPT_ADDRESS] = std::vector<unsigned char>(1,196);
+-        base58Prefixes[SECRET_KEY] =     std::vector<unsigned char>(1,239);
+-        base58Prefixes[EXT_PUBLIC_KEY] = {0x04, 0x35, 0x87, 0xCF};
+-        base58Prefixes[EXT_SECRET_KEY] = {0x04, 0x35, 0x83, 0x94};
+-
+-        bech32_hrp = "tb";
+-
+-        vFixedSeeds = std::vector<uint8_t>(std::begin(chainparams_seed_testnet4), std::end(chainparams_seed_testnet4));
+-
+         fDefaultConsistencyChecks = false;
+         m_is_mockable_chain = false;
++        m_assumeutxo_data.clear();
++        chainTxData = ChainTxData{0, 0, 0.001};
+ 
+-        m_assumeutxo_data = {
+-            {
+-                .height = 90'000,
+-                .hash_serialized = AssumeutxoHash{uint256{"784fb5e98241de66fdd429f4392155c9e7db5c017148e66e8fdbc95746f8b9b5"}},
+-                .m_chain_tx_count = 11347043,
+-                .blockhash = uint256{"0000000002ebe8bcda020e0dd6ccfbdfac531d2f6a81457191b99fc2df2dbe3b"},
+-            },
+-            {
+-                .height = 120'000,
+-                .hash_serialized = AssumeutxoHash{uint256{"10b05d05ad468d0971162e1b222a4aa66caca89da2bb2a93f8f37fb29c4794b0"}},
+-                .m_chain_tx_count = 14141057,
+-                .blockhash = uint256{"000000000bd2317e51b3c5794981c35ba894ce27d3e772d5c39ecd9cbce01dc8"},
+-            },
+-            {
+-                .height = 150'000,
+-                .hash_serialized = AssumeutxoHash{uint256{"ca068cae50679d7c947454bbe4f0e6aeec1fbe2c6c2735a08bb988623649f950"}},
+-                .m_chain_tx_count = 14810011,
+-                .blockhash = uint256{"0000000000d9877342754dea8ec1eb24631517d38e3443c370465ee53a8b7434"},
+-            }
+-        };
+-
+-        chainTxData = ChainTxData{
+-            // Data from RPC: getchaintxstats 4096 0000000021df65b91665a342e26ceb05e54826ad7d8fcd40316230058fa3b865
+-            .nTime    = 1788932739,
+-            .tx_count = 14825119,
+-            .dTxRate  = 0.1148250171344748,
+-        };
++        base58Prefixes[PUBKEY_ADDRESS] = {0x26};
++        base58Prefixes[SCRIPT_ADDRESS] = {0x49};
++        base58Prefixes[SECRET_KEY] = {0xa6};
++        base58Prefixes[EXT_PUBLIC_KEY] = {0x04, 0xB2, 0x21, 0xCE};
++        base58Prefixes[EXT_SECRET_KEY] = {0x04, 0xB2, 0x21, 0xA0};
++        bech32_hrp = "tbtwo";
+ 
+-        // Generated by headerssync-params.py on 2026-09-08.
+         m_headers_sync_params = HeadersSyncParams{
+             .commitment_period = 616,
+             .redownload_buffer_size = 16199, // 16199/616 = ~26.3 commitments
+@@ -592,7 +552,7 @@ public:
+         m_chain_type = ChainType::REGTEST;
+         consensus.signet_blocks = false;
+         consensus.signet_challenge.clear();
+-        consensus.nSubsidyHalvingInterval = 150;
++        consensus.nSubsidyHalvingInterval = 2100000;
+         consensus.BIP34Height = 1; // Always active unless overridden
+         consensus.BIP34Hash = uint256();
+         consensus.BIP65Height = 1;  // Always active unless overridden
+@@ -601,8 +561,8 @@ public:
+         consensus.SegwitHeight = 0; // Always active unless overridden
+         consensus.MinBIP9WarningHeight = 0;
+         consensus.powLimit = uint256{"7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"};
+-        consensus.nPowTargetTimespan = 24 * 60 * 60; // one day
+-        consensus.nPowTargetSpacing = 10 * 60;
++        consensus.nPowTargetTimespan = 24 * 60 * 60; // 1,440 blocks on testnet
++        consensus.nPowTargetSpacing = 60;
+         consensus.fPowAllowMinDifficultyBlocks = true;
+         consensus.enforce_BIP94 = opts.enforce_bip94;
+         consensus.fPowNoRetargeting = true;
+@@ -614,70 +574,40 @@ public:
+         consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].threshold = 108; // 75%
+         consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].period = 144; // Faster than normal for regtest (144 instead of 2016)
+ 
++        // Bitcoin2 has no Bitcoin bootstrap state, snapshots, or peers.
+         consensus.nMinimumChainWork = uint256{};
+         consensus.defaultAssumeValid = uint256{};
+-
+-        pchMessageStart[0] = 0xfa;
+-        pchMessageStart[1] = 0xbf;
+-        pchMessageStart[2] = 0xb5;
+-        pchMessageStart[3] = 0xda;
+-        nDefaultPort = 18444;
+-        nPruneAfterHeight = opts.fastprune ? 100 : 1000;
++        pchMessageStart[0] = 0xb2;
++        pchMessageStart[1] = 0xec;
++        pchMessageStart[2] = 0xd2;
++        pchMessageStart[3] = 0x76;
++        nDefaultPort = 28444;
++        nPruneAfterHeight = 1000;
+         m_assumed_blockchain_size = 0;
+         m_assumed_chain_state_size = 0;
+-
+         ApplyDeploymentOptions(opts.dep_opts);
+ 
+-        genesis = CreateGenesisBlock(1296688602, 2, 0x207fffff, 1, 50 * COIN);
++        const CScript origin = CScript() << "0390dd76925190ea3574e2abb7b2bf6cfcc97101994f11dd2b2dada81a30121b35"_hex << OP_CHECKSIG;
++        genesis = CreateGenesisBlock("Bitcoin2 / 22 Dec 2026 / Devnet / A faster way to pay", origin,
++            1797980400, 2, 0x207fffff, 1, 5 * COIN);
+         consensus.hashGenesisBlock = genesis.GetHash();
+-        assert(consensus.hashGenesisBlock == uint256{"0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206"});
+-        assert(genesis.hashMerkleRoot == uint256{"4a5e1e4baab89f3a32518a88c31bc87f618f76673e2cc77ab2127b7afdeda33b"});
++        assert(consensus.hashGenesisBlock == uint256{"574c79967eec6629411e7c67b91efadb438464741a34a47e49fc4640a98d7fc7"});
++        assert(genesis.hashMerkleRoot == uint256{"4102c31034e5097615ebc690355ffd2b7d0734480d2f662f012192be56e3feb2"});
+ 
+-        vFixedSeeds.clear(); //!< Regtest mode doesn't have any fixed seeds.
++        vFixedSeeds.clear();
+         vSeeds.clear();
+-        vSeeds.emplace_back("dummySeed.invalid.");
+-
+         fDefaultConsistencyChecks = true;
+         m_is_mockable_chain = true;
++        m_assumeutxo_data.clear();
++        chainTxData = ChainTxData{0, 0, 0.001};
+ 
+-        m_assumeutxo_data = {
+-            {   // For use by unit tests
+-                .height = 110,
+-                .hash_serialized = AssumeutxoHash{uint256{"86e9a1205b418b16dde3a18a78c730e30137e28466bda5dbf6b33ab8fc05447c"}},
+-                .m_chain_tx_count = 111,
+-                .blockhash = uint256{"135eec25a6fb277884e5824e7aa7d052c4868161c99a5122170b5266f86c273d"},
+-            },
+-            {
+-                // For use by fuzz target src/test/fuzz/utxo_snapshot.cpp
+-                .height = 200,
+-                .hash_serialized = AssumeutxoHash{uint256{"17dcc016d188d16068907cdeb38b75691a118d43053b8cd6a25969419381d13a"}},
+-                .m_chain_tx_count = 201,
+-                .blockhash = uint256{"385901ccbd69dff6bbd00065d01fb8a9e464dede7cfe0372443884f9b1dcf6b9"},
+-            },
+-            {
+-                // For use by test/functional/feature_assumeutxo.py and test/functional/tool_bitcoin_chainstate.py
+-                .height = 299,
+-                .hash_serialized = AssumeutxoHash{uint256{"106b2c56233e378a824cf0d5ff2be42ed32c72f1605c9be288d00942908a40ac"}},
+-                .m_chain_tx_count = 334,
+-                .blockhash = uint256{"0c552ced4721c249a389eb9b08cb8da261cd46f0e7b5f9d064d48f3113406853"},
+-            },
+-        };
+-
+-        chainTxData = ChainTxData{
+-            .nTime = 0,
+-            .tx_count = 0,
+-            .dTxRate = 0.001, // Set a non-zero rate to make it testable
+-        };
+-
+-        base58Prefixes[PUBKEY_ADDRESS] = std::vector<unsigned char>(1,111);
+-        base58Prefixes[SCRIPT_ADDRESS] = std::vector<unsigned char>(1,196);
+-        base58Prefixes[SECRET_KEY] =     std::vector<unsigned char>(1,239);
+-        base58Prefixes[EXT_PUBLIC_KEY] = {0x04, 0x35, 0x87, 0xCF};
+-        base58Prefixes[EXT_SECRET_KEY] = {0x04, 0x35, 0x83, 0x94};
+-
+-        bech32_hrp = "bcrt";
++        base58Prefixes[PUBKEY_ADDRESS] = {0x25};
++        base58Prefixes[SCRIPT_ADDRESS] = {0x48};
++        base58Prefixes[SECRET_KEY] = {0xa5};
++        base58Prefixes[EXT_PUBLIC_KEY] = {0x04, 0xB2, 0x20, 0xCE};
++        base58Prefixes[EXT_SECRET_KEY] = {0x04, 0xB2, 0x20, 0xA0};
++        bech32_hrp = "dbtwo";
+ 
+-        // Copied from Testnet4.
+         m_headers_sync_params = HeadersSyncParams{
+             .commitment_period = 275,
+             .redownload_buffer_size = 7017, // 7017/275 = ~25.5 commitments
+diff --git a/src/policy/feerate.h b/src/policy/feerate.h
+index 01d453a..52e4ed4 100644
+--- a/src/policy/feerate.h
++++ b/src/policy/feerate.h
+@@ -16,7 +16,7 @@
+ #include <string>
+ #include <type_traits>
+ 
+-inline const std::string CURRENCY_UNIT = "BTC"; // One formatted unit
++inline const std::string CURRENCY_UNIT = "BTC2"; // One formatted unit
+ inline const std::string CURRENCY_ATOM = "sat"; // One indivisible minimum value unit
+ 
+ enum class FeeRateFormat {
+diff --git a/src/pow.cpp b/src/pow.cpp
+index 9a9f4e5..79bbeb7 100644
+--- a/src/pow.cpp
++++ b/src/pow.cpp
+@@ -47,6 +47,19 @@ unsigned int GetNextWorkRequired(const CBlockIndex* pindexLast, const CBlockHead
+     return CalculateNextWorkRequired(pindexLast, pindexFirst->GetBlockTime(), params);
+ }
+ 
++// Both Bitcoin2 test networks have their own block targets. Multiply the
++// quotient and remainder separately so that a high testnet target times
++// a full epoch does not overflow before the division. For the retargeting
++// chain, powLimit * 4 and (epoch - 1) * (4 * epoch) both fit in 256 bits.
++static arith_uint256 ScaleBlockTarget(const arith_uint256& value, int64_t elapsed, int64_t epoch)
++{
++    const arith_uint256 denominator{static_cast<uint64_t>(epoch)};
++    const arith_uint256 numerator{static_cast<uint64_t>(elapsed)};
++    const arith_uint256 quotient{value / denominator};
++    const arith_uint256 remainder{value - quotient * denominator};
++    return quotient * numerator + (remainder * numerator) / denominator;
++}
++
+ unsigned int CalculateNextWorkRequired(const CBlockIndex* pindexLast, int64_t nFirstBlockTime, const Consensus::Params& params)
+ {
+     if (params.fPowNoRetargeting)
+@@ -75,8 +88,7 @@ unsigned int CalculateNextWorkRequired(const CBlockIndex* pindexLast, int64_t nF
+         bnNew.SetCompact(pindexLast->nBits);
+     }
+ 
+-    bnNew *= nActualTimespan;
+-    bnNew /= params.nPowTargetTimespan;
++    bnNew = ScaleBlockTarget(bnNew, nActualTimespan, params.nPowTargetTimespan);
+ 
+     if (bnNew > bnPowLimit)
+         bnNew = bnPowLimit;
+@@ -101,8 +113,7 @@ bool PermittedDifficultyTransition(const Consensus::Params& params, int64_t heig
+         // Calculate the largest difficulty value possible:
+         arith_uint256 largest_difficulty_target;
+         largest_difficulty_target.SetCompact(old_nbits);
+-        largest_difficulty_target *= largest_timespan;
+-        largest_difficulty_target /= params.nPowTargetTimespan;
++        largest_difficulty_target = ScaleBlockTarget(largest_difficulty_target, largest_timespan, params.nPowTargetTimespan);
+ 
+         if (largest_difficulty_target > pow_limit) {
+             largest_difficulty_target = pow_limit;
+@@ -117,8 +128,7 @@ bool PermittedDifficultyTransition(const Consensus::Params& params, int64_t heig
+         // Calculate the smallest difficulty value possible:
+         arith_uint256 smallest_difficulty_target;
+         smallest_difficulty_target.SetCompact(old_nbits);
+-        smallest_difficulty_target *= smallest_timespan;
+-        smallest_difficulty_target /= params.nPowTargetTimespan;
++        smallest_difficulty_target = ScaleBlockTarget(smallest_difficulty_target, smallest_timespan, params.nPowTargetTimespan);
+ 
+         if (smallest_difficulty_target > pow_limit) {
+             smallest_difficulty_target = pow_limit;
+diff --git a/src/util/chaintype.cpp b/src/util/chaintype.cpp
+index 6029002..a984e63 100644
+--- a/src/util/chaintype.cpp
++++ b/src/util/chaintype.cpp
+@@ -17,11 +17,11 @@ std::string ChainTypeToString(ChainType chain)
+     case ChainType::TESTNET:
+         return "test";
+     case ChainType::TESTNET4:
+-        return "testnet4";
++        return "bitcoin2test";
+     case ChainType::SIGNET:
+         return "signet";
+     case ChainType::REGTEST:
+-        return "regtest";
++        return "bitcoin2dev";
+     }
+     assert(false);
+ }
+@@ -32,11 +32,11 @@ std::optional<ChainType> ChainTypeFromString(std::string_view chain)
+         return ChainType::MAIN;
+     } else if (chain == "test") {
+         return ChainType::TESTNET;
+-    } else if (chain == "testnet4") {
++    } else if (chain == "bitcoin2test") {
+         return ChainType::TESTNET4;
+     } else if (chain == "signet") {
+         return ChainType::SIGNET;
+-    } else if (chain == "regtest") {
++    } else if (chain == "bitcoin2dev") {
+         return ChainType::REGTEST;
+     } else {
+         return std::nullopt;
+diff --git a/src/validation.cpp b/src/validation.cpp
+index c85a3af..c307e13 100644
+--- a/src/validation.cpp
++++ b/src/validation.cpp
+@@ -1837,8 +1837,8 @@ CAmount GetBlockSubsidy(int nHeight, const Consensus::Params& consensusParams)
+     if (halvings >= 64)
+         return 0;
+ 
+-    CAmount nSubsidy = 50 * COIN;
+-    // Subsidy is cut in half every 210,000 blocks which will occur approximately every 4 years.
++    CAmount nSubsidy = 5 * COIN; // Bitcoin2 development and test networks
++    // Both Bitcoin2 test profiles halve the subsidy every 2,100,000 blocks.
+     nSubsidy >>= halvings;
+     return nSubsidy;
+ }
