@@ -35,7 +35,7 @@ To compile from Linux with Mono and Windows Forms references installed, run thes
 
 ```sh
 mcs -target:winexe -optimize+ -win32icon:Bitcoin2.ico -resource:Bitcoin2.ico,Bitcoin2.ico -r:System.Runtime.Serialization -r:System.Xml -r:System.Drawing -r:System.Windows.Forms -out:Bitcoin2.exe Devnet.cs Desktop.cs
-./devnet-test.sh /absolute/path/to/bitcoin2d
+bash ./devnet-test.sh /absolute/path/to/bitcoin2d
 ```
 
 The Linux integration test requires port 28443 to be free. It creates a temporary home, starts a development-only node, exercises wallet creation, receiving, fee review, signing, broadcasting and block inclusion, then deletes the temporary home. Offline tests check malformed amounts, foreign chains, mismatched genesis and unsupported outputs. The companion has been exercised on Mono with a Linux Bitcoin2 development node. Native Windows launch and packaging still need a Windows test.
