@@ -1,0 +1,21 @@
+{
+  "mode": "OFFLINE SNAPSHOT ONLY — NO VALUE — NOT A BRIDGE LOCK",
+  "network": "bitcoin2test",
+  "genesis": "0001f52b9ee14263898d27e1c8da33303328d5e429c056c8698b9b13b46192c7",
+  "snapshotHeight": 102,
+  "testPayment": {
+    "txid": "8bc68c6c75b94ac2dd2e170580bd847fd37a2d0b461766257960529a770e350b",
+    "amount": "1.25",
+    "height": 102,
+    "unit": "BTC2"
+  },
+  "block": {
+    "height": 102,
+    "hash": "00095c03feda97d8af0a392d4536351c1114151eb9d7925bec6ec95d2d360fc8",
+    "tx": [
+      "f4789b8c4e4fd9a7c461c2c80067f032b6e641111f2e0e82114c0304b7e2fd4d",
+      "8bc68c6c75b94ac2dd2e170580bd847fd37a2d0b461766257960529a770e350b"
+    ],
+    "merkleroot": "1347d65a89064d041b6b78f2a4362c64fba5e8064372f1aa2f523e21363b19dc"
+  }
+}

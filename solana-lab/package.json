@@ -1,0 +1,20 @@
+{
+  "name": "bitcoin2-local-bridge-lab",
+  "version": "0.0.1",
+  "private": true,
+  "description": "No-value, in-memory Bitcoin2 test fixture and Solana LiteSVM round-trip test",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test bridge.test.mjs",
+    "test:native": "node native-roundtrip.mjs"
+  },
+  "devDependencies": {
+    "@solana-program/system": "0.14.0",
+    "@solana-program/token": "0.16.0",
+    "@solana/kit": "8.6.0",
+    "litesvm": "1.6.5"
+  }
+}

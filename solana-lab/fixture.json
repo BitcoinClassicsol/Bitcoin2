@@ -1,0 +1,13 @@
+{
+  "mode": "OFFLINE TEST ONLY — NO VALUE",
+  "network": "bitcoin2test",
+  "genesis": "0001f52b9ee14263898d27e1c8da33303328d5e429c056c8698b9b13b46192c7",
+  "virtualNativeOwner": "fixture:bitcoin2test:sender",
+  "virtualLock": "fixture:bitcoin2test:escrow",
+  "virtualReturn": "fixture:bitcoin2test:receiver",
+  "seedUnits": "500000000",
+  "lockUnits": "125000000",
+  "decimals": 8,
+  "testOnlyDepth": 3,
+  "testOnlySlotDelay": 3
+}
