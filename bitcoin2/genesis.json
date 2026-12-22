@@ -1,0 +1,20 @@
+{
+  "bitcoin2dev": {
+    "label": "Bitcoin2 / 22 Dec 2026 / Devnet / A faster way to pay",
+    "pubkey": "0390dd76925190ea3574e2abb7b2bf6cfcc97101994f11dd2b2dada81a30121b35",
+    "time": 1797980400,
+    "bits": "0x207fffff",
+    "nonce": 2,
+    "genesis": "574c79967eec6629411e7c67b91efadb438464741a34a47e49fc4640a98d7fc7",
+    "merkle": "4102c31034e5097615ebc690355ffd2b7d0734480d2f662f012192be56e3feb2"
+  },
+  "bitcoin2test": {
+    "label": "Bitcoin2 / 22 Dec 2026 / Testnet / A faster way to pay",
+    "pubkey": "0390dd76925190ea3574e2abb7b2bf6cfcc97101994f11dd2b2dada81a30121b35",
+    "time": 1797980401,
+    "bits": "0x1f0fffff",
+    "nonce": 2550,
+    "genesis": "0001f52b9ee14263898d27e1c8da33303328d5e429c056c8698b9b13b46192c7",
+    "merkle": "17314a04ffda7699efc9b22f92b59fbb1ff8cd239b6d21f79862e08564d5d324"
+  }
+}
