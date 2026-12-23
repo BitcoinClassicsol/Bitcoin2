@@ -2,13 +2,13 @@
 
 [www.bitcoinclassicetchy.fun](https://www.bitcoinclassicetchy.fun/) · [Network status](https://www.bitcoinclassicetchy.fun/network-tests) · [Etchy Launchpad](https://www.bitcoinclassicetchy.fun/classic/etchy)
 
-Bitcoin Classic is an independent test blockchain built from Bitcoin Core 32.1. Its goal is faster payments across networks. These builds establish two distinct local networks. Neither can send BTC, trade real assets or operate a public bridge. Use fresh test wallets and unique data directories. Test BTC2 has no monetary value. Mainnet is disabled.
+Bitcoin Classic is an independent test blockchain built from Bitcoin Core 32.1. Its goal is faster payments across networks. These builds establish two distinct local networks. Neither can send BTC, trade real assets or operate a public bridge. Use fresh test wallets and unique data directories. Bitcoin Classic test coins have no monetary value. Mainnet is disabled.
 
 [Explore the recorded test blocks](https://www.bitcoinclassicetchy.fun/devnet) · [Two-server setup](b2ops/README.md) · [Desktop guide](windows/README.md) · [Solana experiments](solana-lab/README.md)
 
 [Try the launchpad](https://www.bitcoinclassicetchy.fun/classic/launch) · [Read the guide](https://www.bitcoinclassicetchy.fun/docs/classic) · [Check the test transactions](https://www.bitcoinclassicetchy.fun/classic/proof) · [Get the lab source](https://www.bitcoinclassicetchy.fun/Bitcoin-Classic-Lab.zip)
 
-The Classic demo simulates launches, swaps and transfers in a single browser tab. In a separate local test, one operator locked a test Rune on Bitcoin regtest, released BTC2 on Classic devnet and reversed the transfer after trading. Classic transactions commit to the application history. The application tracks token balances and pool rules. The recording cannot establish public reserves or mainnet settlement.
+The Classic demo uses test balances for launches, swaps and transfers in a single browser tab. In a separate local test, one operator locked a test Rune on Bitcoin regtest, released Bitcoin Classic on the local devnet and reversed the transfer after trading. Classic transactions commit to the application history. The application tracks token balances and pool rules. The recording cannot establish public reserves or mainnet settlement.
 
 The Etchy Launchpad offers links to Etchy’s Bridge and Zero modes. Etchy handles its own wallet approvals and fees. Bitcoin Classic’s private testnet does not settle Etchy launches.
 
@@ -43,7 +43,7 @@ python3 -IB b2ops/test_ops.py -v
 python3 -IB b2ops/smoke.py --bin-dir build/bin --test-producer
 ```
 
-Both wallet checks start two temporary localhost nodes. They verify genesis and network identity, create separate wallets, mature a 5 BTC2 reward, relay a 1.25 BTC2 payment through the mempool, confirm it in block 102 and compare both tips. The check also rejects upstream chain flags. Append `--snapshot run.json` to either check to export a block index with test transaction IDs. The website presents snapshots from one run. Each run has fresh wallets and different transaction IDs.
+Both wallet checks start two temporary localhost nodes. They verify genesis and network identity, create separate wallets, mature a reward of 5 Bitcoin Classic, relay a payment of 1.25 Bitcoin Classic through the mempool, confirm it in block 102 and compare both tips. The check also rejects upstream chain flags. Append `--snapshot run.json` to either check to export a block index with test transaction IDs. The website presents snapshots from one run. Each run has fresh wallets and different transaction IDs.
 
 The independent difficulty check generates 1,441 local testnet blocks on a disposable chain. It compares the target at height 1,440 to an integer calculation and verifies the ledger. The operator smoke test produces two blocks without spending keys. Run tests one at a time, with TCP 29831 available for the difficulty check.
 
@@ -77,7 +77,7 @@ bitcoin2_dev stop
 | Message start, hex | b2 ec d2 76 | b2 ec d2 74 |
 | Witness addresses begin with | dbtwo1 | tbtwo1 |
 | Proof of work | Fixed, on demand | Retarget every 1,440 blocks |
-| Initial subsidy | 5 BTC2 | 5 BTC2 |
+| Initial subsidy | 5 Bitcoin Classic | 5 Bitcoin Classic |
 | Subsidy halving | 2,100,000 blocks | 2,100,000 blocks |
 | Target spacing | 60 seconds | 60 seconds |
 
