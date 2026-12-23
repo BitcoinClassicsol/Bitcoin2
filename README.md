@@ -1,8 +1,8 @@
-# Bitcoin2 · Development release 0.1
+# Bitcoin Classic · Development release 0.1
 
-Bitcoin2 is an independent test blockchain built from Bitcoin Core 32.1. Its goal is faster payments across networks. These builds establish two distinct local networks. Neither can send BTC, trade real assets or operate a public bridge. Use fresh test wallets and unique data directories. Test BTC2 has no monetary value. Mainnet is disabled.
+Bitcoin Classic is an independent test blockchain built from Bitcoin Core 32.1. Its goal is faster payments across networks. These builds establish two distinct local networks. Neither can send BTC, trade real assets or operate a public bridge. Use fresh test wallets and unique data directories. Test BTC2 has no monetary value. Mainnet is disabled.
 
-[Explore the recorded test blocks](https://bitcoin-classic-chi.vercel.app/devnet) · [Two-server setup](b2ops/README.md) · [Desktop guide](windows/README.md) · [Solana experiments](solana-lab/README.md)
+[Explore the recorded test blocks](https://www.bitcoin2.fun/devnet) · [Two-server setup](b2ops/README.md) · [Desktop guide](windows/README.md) · [Solana experiments](solana-lab/README.md)
 
 ## Start here
 
@@ -73,13 +73,13 @@ bitcoin2_dev stop
 | Subsidy halving | 2,100,000 blocks | 2,100,000 blocks |
 | Target spacing | 60 seconds | 60 seconds |
 
-These are provisional engineering choices. A block target does not guarantee a confirmation time. A test consensus configuration does not establish a production supply policy. The proof-of-work difficulty starts deliberately low. The genesis output cannot fund a wallet. See [genesis.json](bitcoin2/genesis.json) and the consensus definitions in `src/kernel/chainparams.cpp`. Both profiles omit upstream peers and checkpoints and use the Bitcoin2 data root and configuration file `bitcoin2.conf`.
+These are provisional engineering choices. A block target does not guarantee a confirmation time. A test consensus configuration does not establish a production supply policy. The proof-of-work difficulty starts deliberately low. The genesis output cannot fund a wallet. See [genesis.json](bitcoin2/genesis.json) and the consensus definitions in `src/kernel/chainparams.cpp`. Both profiles omit upstream peers and checkpoints and use the `Bitcoin2` data root and configuration file `bitcoin2.conf`.
 
 ## Hosts and applications
 
 - Start with [the two-host runbook](b2ops/README.md). It covers firewall rules, separate accounts, private RPC, service startup, health checks, local block and transaction lookups, and rollback. The default server profiles disable wallets. Use [optional private mining](b2ops/MINING.md) for a finite batch of test blocks. The default services never mine.
 - The [Windows companion](windows/README.md) operates a disposable local devnet. Its unsigned executable and the cross-compiled daemon still require native Windows testing. The source release contains no prebuilt executables.
-- The [Solana lab](solana-lab/README.md) tests token operations in a local emulator. No live bridge contracts, tokens or deposit addresses exist. The live website's [route comparison](https://bitcoin-classic-chi.vercel.app/bridge) uses third-party estimates for assets on other networks. Bitcoin2 test coins are excluded.
+- The [Solana lab](solana-lab/README.md) tests token operations in a local emulator. No live bridge contracts, tokens or deposit addresses exist. The live website's [route comparison](https://www.bitcoin2.fun/bridge) uses third-party estimates for assets on other networks. Bitcoin Classic test coins are excluded.
 - The local explorer queries a running node. The website displays test records. For a public explorer, build a separate read-only indexer with data validation, reorg handling and monitoring. Keep authenticated node RPC private.
 
 ## Scope and provenance
