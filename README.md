@@ -2,7 +2,11 @@
 
 Bitcoin Classic is an independent test blockchain built from Bitcoin Core 32.1. Its goal is faster payments across networks. These builds establish two distinct local networks. Neither can send BTC, trade real assets or operate a public bridge. Use fresh test wallets and unique data directories. Test BTC2 has no monetary value. Mainnet is disabled.
 
-[Explore the recorded test blocks](https://www.bitcoin2.fun/devnet) · [Two-server setup](b2ops/README.md) · [Desktop guide](windows/README.md) · [Solana experiments](solana-lab/README.md)
+[Explore the recorded test blocks](https://bitcoin-classic-chi.vercel.app/devnet) · [Two-server setup](b2ops/README.md) · [Desktop guide](windows/README.md) · [Solana experiments](solana-lab/README.md)
+
+[Try the launchpad](https://bitcoin-classic-chi.vercel.app/classic/launch) · [Read the guide](https://bitcoin-classic-chi.vercel.app/docs/classic) · [Check the test transactions](https://bitcoin-classic-chi.vercel.app/classic/proof) · [Get the lab source](https://bitcoin-classic-chi.vercel.app/Bitcoin-Classic-Lab.zip)
+
+The public demo simulates launches, swaps and transfers in a single browser tab. In a separate local test, one operator locked a test Rune on Bitcoin regtest, released BTC2 on Classic devnet and reversed the transfer after trading. Classic transactions commit to the application history. The application tracks token balances and pool rules. The recording cannot establish public reserves or mainnet settlement.
 
 ## Start here
 
@@ -79,7 +83,7 @@ These are provisional engineering choices. A block target does not guarantee a c
 
 - Start with [the two-host runbook](b2ops/README.md). It covers firewall rules, separate accounts, private RPC, service startup, health checks, local block and transaction lookups, and rollback. The default server profiles disable wallets. Use [optional private mining](b2ops/MINING.md) for a finite batch of test blocks. The default services never mine.
 - The [Windows companion](windows/README.md) operates a disposable local devnet. Its unsigned executable and the cross-compiled daemon still require native Windows testing. The source release contains no prebuilt executables.
-- The [Solana lab](solana-lab/README.md) tests token operations in a local emulator. No live bridge contracts, tokens or deposit addresses exist. The live website's [route comparison](https://www.bitcoin2.fun/bridge) uses third-party estimates for assets on other networks. Bitcoin Classic test coins are excluded.
+- The [Solana lab](solana-lab/README.md) tests token operations in a local emulator. No live bridge contracts, tokens or deposit addresses exist. The live website's [route comparison](https://bitcoin-classic-chi.vercel.app/bridge) uses third-party estimates for assets on other networks. Bitcoin Classic test coins are excluded.
 - The local explorer queries a running node. The website displays test records. For a public explorer, build a separate read-only indexer with data validation, reorg handling and monitoring. Keep authenticated node RPC private.
 
 ## Scope and provenance
